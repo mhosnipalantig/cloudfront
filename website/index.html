@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="home">
+<body class="home" id="top">
   <!-- SVG icon sprite (Lucide-style, stroke icons) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
@@ -56,7 +56,7 @@
         <a href="admin.html" class="nav-admin">Admin</a>
       </header>
 
-      <p id="hero-credit" class="hero-credit" hidden></p>
+      <button id="hero-credit" class="hero-credit" type="button" hidden></button>
 
       <div class="stage">
         <div class="stage-left">
@@ -117,13 +117,13 @@
     </div>
 
     <ol class="flow" aria-label="Request path" data-reveal="up">
-      <li><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>Visitor</span></li>
-      <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow-right"/></svg></li>
-      <li><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg><span>CloudFront edge</span></li>
-      <li class="flow-arrow" aria-hidden="true"><svg class="icon"><use href="#i-arrow-right"/></svg></li>
+      <li class="flow-node"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>Visitor</span></li>
+      <li class="flow-line" aria-hidden="true"></li>
+      <li class="flow-node"><svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg><span>CloudFront edge</span></li>
+      <li class="flow-line" aria-hidden="true"></li>
       <li class="flow-split">
-        <span><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>EC2 · pages &amp; API</span>
-        <span><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg>S3 · photos</span>
+        <span class="flow-node"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg>EC2 · pages &amp; API</span>
+        <span class="flow-node"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg>S3 · photos</span>
       </li>
     </ol>
 
@@ -136,8 +136,25 @@
   </section>
 
   <footer class="site-footer">
-    <span>© 2026 GlobeFrame · Macatanong · Maguidala · Palantig</span>
-    <span>ITE183 – From Concepts to Cloud: An AWS Application Project</span>
+    <div class="footer-top" data-reveal="up">
+      <div>
+        <p class="footer-brand">GlobeFrame<sup aria-hidden="true">*</sup></p>
+        <p class="muted small">Moments from around the world, delivered close to you.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="#featured-section">Featured</a>
+        <a href="#gallery">Gallery</a>
+        <a href="#about">How it works</a>
+        <a href="admin.html">Admin</a>
+      </nav>
+      <a class="to-top" href="#top" aria-label="Back to top">
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg><span>Back to top</span>
+      </a>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 GlobeFrame · Macatanong · Maguidala · Palantig</span>
+      <span>ITE183 – From Concepts to Cloud: An AWS Application Project</span>
+    </div>
   </footer>
 
   <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lb-title">

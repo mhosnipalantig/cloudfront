@@ -116,6 +116,8 @@ def image_url(key):
 def public(photo):
     p = {k: photo[k] for k in ("id", "title", "description", "location", "category", "featured", "uploaded_at")}
     p["url"] = image_url(photo["key"])
+    if photo.get("width") and photo.get("height"):
+        p["width"], p["height"] = photo["width"], photo["height"]
     return p
 
 
@@ -166,6 +168,42 @@ def detect_image(head):
         return "image/gif"
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return "image/webp"
+    return None
+
+
+def image_size(body, ctype):
+    """Return (width, height) from the image header, or None. Lets the gallery reserve
+    space before images load (no layout shift) and balance its masonry columns."""
+    try:
+        if ctype == "image/png" and body[12:16] == b"IHDR":
+            return int.from_bytes(body[16:20], "big"), int.from_bytes(body[20:24], "big")
+        if ctype == "image/gif":
+            return int.from_bytes(body[6:8], "little"), int.from_bytes(body[8:10], "little")
+        if ctype == "image/webp":
+            chunk = body[12:16]
+            if chunk == b"VP8 ":
+                return int.from_bytes(body[26:28], "little") & 0x3FFF, int.from_bytes(body[28:30], "little") & 0x3FFF
+            if chunk == b"VP8L":
+                b = int.from_bytes(body[21:25], "little")
+                return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+            if chunk == b"VP8X":
+                return int.from_bytes(body[24:27], "little") + 1, int.from_bytes(body[27:30], "little") + 1
+        if ctype == "image/jpeg":
+            i = 2
+            while i + 9 < len(body):
+                if body[i] != 0xFF:
+                    i += 1
+                    continue
+                marker = body[i + 1]
+                if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:   # markers without a length
+                    i += 2
+                    continue
+                length = int.from_bytes(body[i + 2:i + 4], "big")
+                if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):   # start-of-frame
+                    return int.from_bytes(body[i + 7:i + 9], "big"), int.from_bytes(body[i + 5:i + 7], "big")
+                i += 2 + length
+    except (IndexError, ValueError):
+        pass
     return None
 
 
@@ -288,6 +326,7 @@ def upload_photo():
     ctype = detect_image(body[:16])
     if ctype is None:
         return jsonify(error="The file is not a valid image."), 400
+    dims = image_size(body, ctype)
 
     title = clean(request.form.get("title"), 120) or f.filename.rsplit(".", 1)[0][:120]
     key = f"{KEY_PREFIX}{uuid.uuid4().hex}.{'jpg' if ext == 'jpeg' else ext}"
@@ -312,6 +351,8 @@ def upload_photo():
             "featured": parse_bool(request.form.get("featured")),
             "content_type": ctype,
             "size": len(body),
+            "width": (dims or (None, None))[0],
+            "height": (dims or (None, None))[1],
             "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
         db["photos"].append(photo)
@@ -440,6 +481,36 @@ def server_error(e):
             msg = "AWS access denied. Is the IAM role attached to the EC2 instance?"
         return jsonify(error=msg), 500
     return jsonify(error=str(getattr(e, "description", e))), code
+
+
+# ---------------------------------------------------------------- one-time backfill
+def backfill_dimensions():
+    """Record width/height for photos uploaded before sizes were stored (reads only the header)."""
+    with _lock:
+        db = load_db()
+        missing = [p for p in db["photos"] if not p.get("width")]
+        changed = False
+        for p in missing:
+            try:
+                if IMAGE_MODE == "local":
+                    with open(os.path.join(LOCAL_PHOTO_DIR, os.path.basename(p["key"])), "rb") as f:
+                        head = f.read(65536)
+                else:
+                    head = s3().get_object(Bucket=S3_BUCKET, Key=p["key"], Range="bytes=0-65535")["Body"].read()
+                dims = image_size(head, p.get("content_type") or detect_image(head[:16]))
+                if dims:
+                    p["width"], p["height"] = dims
+                    changed = True
+            except Exception as e:  # never block startup over a missing or unreadable file
+                app.logger.warning("Could not read size of %s: %s", p.get("key"), e)
+        if changed:
+            save_db(db)
+
+
+try:
+    backfill_dimensions()
+except Exception as e:
+    app.logger.warning("Dimension backfill skipped: %s", e)
 
 
 # ---------------------------------------------------------------- local testing only

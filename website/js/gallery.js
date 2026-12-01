@@ -46,21 +46,61 @@
     }
   }
 
-  // hero cover: the first featured photo (or newest), with a small credit chip
+  // hero cover: the first featured photo (or newest), with a credit chip that opens it
+  let cover = null;
   function renderHero() {
-    const cover = photos.find(p => p.featured) || photos[0];
+    cover = photos.find(p => p.featured) || photos[0];
     if (!cover) return;
     heroImg.addEventListener("load", () => requestAnimationFrame(() => heroImg.classList.add("in")), { once: true });
     heroImg.src = cover.url;
     heroImg.hidden = false;
     const credit = document.getElementById("hero-credit");
     credit.replaceChildren(icon("pin"), document.createTextNode([cover.title, cover.location].filter(Boolean).join(" — ")));
+    credit.setAttribute("aria-label", `View cover photo: ${cover.title}`);
+    credit.onclick = () => {
+      const i = photos.indexOf(cover);
+      open(i, photos, credit);
+    };
     credit.hidden = false;
   }
 
+  // ---- masonry: each card goes into the currently shortest column (ties → leftmost), so the
+  // grid stays balanced and still reads roughly left-to-right in sort order
+  let gridCols = 0;
+  const colCount = () => (innerWidth >= 1200 ? 4 : innerWidth >= 860 ? 3 : 2);
+  function layoutGrid(cards) {
+    gridCols = colCount();
+    const cols = Array.from({ length: gridCols }, () => el("div", { class: "grid-col" }));
+    const heights = new Array(gridCols).fill(0);
+    cards.forEach(c => {
+      const img = c.querySelector("img");
+      const w = +img.getAttribute("width"), h = +img.getAttribute("height");
+      const ratio = w && h ? h / w : 0.8;              // unknown size: assume a typical landscape
+      const k = heights.indexOf(Math.min(...heights));
+      cols[k].append(c);
+      heights[k] += ratio + 0.05;                       // + gap, in column-width units
+    });
+    grid.classList.add("masonry");
+    grid.replaceChildren(...cols);
+  }
+  let resizeTimer;
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const cards = cardSets.get(shown);
+      if (cards && cards.length && colCount() !== gridCols) layoutGrid(cards);
+    }, 150);
+  });
+
+  // list (array of photos) -> its rendered card elements, used by the lightbox to animate back
+  const cardSets = new Map();
+  let featList = null;
+
   // ================================================================ cards & lists
   function card(p, i, list, big = false) {
-    const img = el("img", { src: p.url, alt: p.title, loading: big && i === 0 ? "eager" : "lazy", decoding: "async", "data-loading": "" });
+    // width/height (when the backend knows them) let the browser reserve the right space before loading
+    const img = el("img", { src: p.url, alt: p.title, loading: big && i === 0 ? "eager" : "lazy", decoding: "async", "data-loading": "",
+                            width: p.width || null, height: p.height || null });
     img.addEventListener("load", () => img.removeAttribute("data-loading"), { once: true });
     img.addEventListener("error", () => img.removeAttribute("data-loading"), { once: true });
     return el("button", { class: big ? "card card-featured" : "card", onclick: e => open(i, list, e.currentTarget),
@@ -92,7 +132,9 @@
     shown = photos.filter(p => (active === "All" || p.category === active) && photoMatches(p, query));
     if (shown.length) {
       const cards = shown.map((p, i) => card(p, i, shown));
-      grid.replaceChildren(...cards);
+      for (const k of cardSets.keys()) if (k !== featList) cardSets.delete(k);   // keep only live lists
+      cardSets.set(shown, cards);
+      layoutGrid(cards);
       if (firstGrid || !changed) Motion.reveal(cards, "card", { max: 7 });
       else Motion.popIn(cards);
       firstGrid = false;
@@ -104,14 +146,22 @@
     if (!photos.length) box = empty("No photos yet", "The administrator can upload photos from the Admin page.");
     else if (query) box = empty("No matches", `No photos match "${query}". Try a different word or category.`);
     else box = empty("Nothing here yet", "No photos in this category yet.");
+    grid.classList.add("masonry");
     grid.replaceChildren(box);
     Motion.popIn([box]);
   }
 
   function renderFeatured() {
-    const feat = photos.filter(p => p.featured).slice(0, 5);
+    // the hero already shows the cover; skip it here when there are other featured photos
+    let feat = photos.filter(p => p.featured);
+    if (feat.length > 1) feat = feat.filter(p => p !== cover);
+    feat = feat.slice(0, 5);
     featuredSection.hidden = feat.length === 0;
     const cards = feat.map((p, i) => card(p, i, feat, true));
+    if (featList) cardSets.delete(featList);
+    featList = feat;
+    cardSets.set(feat, cards);
+    featuredRow.className = `featured-row n-${feat.length}`;   // layout variant per count (no empty cells)
     featuredRow.replaceChildren(...cards);
     Motion.reveal(cards, "tile", { step: 1.5 });
   }
@@ -178,7 +228,7 @@
     lbImg.src = p.url; lbImg.alt = p.title;
     fillCaption(p);
     lb.hidden = false; document.body.classList.add("no-scroll");
-    lb.querySelector(".lb-close").focus();
+    lb.querySelector(".lb-close").focus({ focusVisible: false });
     try { await lbImg.decode(); } catch (_) { /* show anyway */ }
     flip(opener);
   }
@@ -203,8 +253,8 @@
 
   function close() {
     // the card for the photo now showing (may differ from the opener after next/prev)
-    const box = opener && opener.parentElement;
-    const target = box && document.contains(box) && box.children.length === lbList.length ? box.children[current] : null;
+    const set = cardSets.get(lbList);
+    const target = set && set[current] && document.contains(set[current]) ? set[current] : null;
     const done = () => {
       lb.hidden = true; document.body.classList.remove("no-scroll");
       lbImg.getAnimations().forEach(a => a.cancel());
