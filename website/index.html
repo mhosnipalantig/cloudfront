@@ -164,11 +164,24 @@
     </div>
     <button class="icon-btn lb-nav lb-prev" aria-label="Previous photo"><svg class="icon"><use href="#i-left"/></svg></button>
     <figure>
-      <img id="lb-img" alt="">
+      <!-- Flip card: front = photo, back = photo details. Click / Enter / Space / "i" flips it. -->
+      <div class="lb-card" id="lb-card" role="button" tabindex="0" aria-pressed="false" aria-label="Show photo details">
+        <div class="lb-face lb-front">
+          <img id="lb-img" alt="">
+        </div>
+        <div class="lb-face lb-back" id="lb-back" aria-hidden="true">
+          <div class="lb-back-inner">
+            <p class="lb-eyebrow">Photo details</p>
+            <h4 id="lb-back-title" class="lb-back-title"></h4>
+            <dl id="lb-meta" class="lb-facts"></dl>
+            <p id="lb-desc" class="lb-desc"></p>
+            <p class="lb-flip-hint"><svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>Click to flip back</p>
+          </div>
+        </div>
+      </div>
       <figcaption>
         <h3 id="lb-title"></h3>
-        <p id="lb-meta" class="meta"></p>
-        <p id="lb-desc"></p>
+        <p class="lb-hint" id="lb-hint"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span>Click the photo for details</span></p>
       </figcaption>
     </figure>
     <button class="icon-btn lb-nav lb-next" aria-label="Next photo"><svg class="icon"><use href="#i-right"/></svg></button>

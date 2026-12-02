@@ -274,18 +274,64 @@ html { scrollbar-color: var(--surface-3) var(--bg); }
   border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8rem; }
 
 /* ---------- lightbox */
-.lightbox { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: 4.5rem 1fr 4.5rem; grid-template-rows: auto 1fr;
+.lightbox { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) 4.5rem;
+  grid-template-rows: auto minmax(0, 1fr); height: 100vh; height: 100dvh;
   align-items: center; background: rgba(6, 11, 20, 0.97); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   animation: fade-in var(--t-med) var(--ease-out); }
 .lb-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem 0 1.5rem; }
 .lb-count { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
-.lightbox figure { margin: 0; display: flex; flex-direction: column; align-items: center; max-height: 100%; min-width: 0; padding-bottom: 1rem; }
-.lightbox img { max-height: 72vh; max-width: 100%; border-radius: var(--radius-sm); object-fit: contain; transition: opacity var(--t-med); }
+/* The figure fills the space left under the top bar; the photo is sized so the caption always fits below it. */
+.lightbox figure { margin: 0; height: 100%; min-height: 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 1.1rem; padding: 0.25rem 0 1.5rem; }
+.lightbox figcaption { flex: none; max-width: 720px; text-align: center; padding: 0 1rem; }
+.lightbox h3 { font-size: clamp(1.6rem, 2.6vw, 2.2rem); margin: 0; line-height: 1.15; }
+.lb-hint { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.85rem; }
+.lb-hint .icon { width: 1rem; height: 1rem; color: var(--gold); }
+
+/* ---- flip card */
+.lb-card { position: relative; flex: none; display: grid; cursor: pointer; perspective: 1800px; border-radius: var(--radius-sm);
+  outline-offset: 6px; -webkit-tap-highlight-color: transparent; }
+.lb-card:focus-visible { outline: 2px solid var(--ring); }
+.lb-face { grid-area: 1 / 1; border-radius: var(--radius-sm); overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  transition: transform 0.85s var(--ease-expo, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow 0.85s ease; transform-style: preserve-3d; }
+.lb-front { transform: rotateY(0deg); display: grid; place-items: center; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8); }
+.lb-back { transform: rotateY(-180deg); position: relative; display: flex; min-width: min(460px, 86vw); min-height: min(320px, 50vh);
+  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.8); }
+.lb-card.flipped .lb-front { transform: rotateY(180deg); }
+.lb-card.flipped .lb-back { transform: rotateY(0deg); }
+.lb-card.no-anim .lb-face { transition: none; }
+.lb-card:not(.flipped):hover .lb-front { box-shadow: 0 34px 90px -28px rgba(0, 0, 0, 0.9), 0 0 0 1px var(--line-strong); }
+
+.lightbox img { display: block; max-width: calc(100vw - 11rem); max-height: calc(100vh - 13.5rem); max-height: calc(100dvh - 13.5rem);
+  width: auto; height: auto; object-fit: contain; transition: opacity var(--t-med); }
 .lightbox img.swap { opacity: 0; }
-.lightbox figcaption { max-width: 720px; text-align: center; padding: 1.1rem 1rem 0; }
-.lightbox h3 { font-size: clamp(1.8rem, 3vw, 2.4rem); margin: 0; }
-.lightbox #lb-desc { color: var(--text-2); margin: 0.6rem 0 0; }
-.lightbox #lb-desc:empty { display: none; }
+
+/* back face: blurred copy of the photo behind a dark glass panel */
+.lb-back::before { content: ""; position: absolute; inset: -40px; background: var(--photo) center / cover no-repeat;
+  filter: blur(28px) saturate(1.15); transform: scale(1.1); opacity: 0.55; }
+.lb-back::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(160deg, rgba(10, 18, 32, 0.78), rgba(10, 18, 32, 0.92)); }
+.lb-back-inner { position: relative; z-index: 1; width: 100%; max-width: 560px; margin: auto; padding: clamp(1.25rem, 3vw, 2.25rem);
+  overflow-y: auto; max-height: 100%; text-align: left; }
+.lb-eyebrow { margin: 0 0 0.4rem; color: var(--gold); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+.lb-back-title { font-family: var(--serif); font-weight: 400; font-size: clamp(1.7rem, 3vw, 2.4rem); line-height: 1.1; margin: 0 0 1rem; }
+.lb-facts { display: grid; gap: 0.55rem; margin: 0 0 1.1rem; padding: 0.9rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.lb-fact { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.75rem; align-items: baseline; font-size: 0.92rem; }
+.lb-fact dt { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); }
+.lb-fact dt .icon { width: 1rem; height: 1rem; color: var(--gold); flex: none; }
+.lb-fact dd { margin: 0; color: var(--cream); overflow-wrap: anywhere; }
+.lb-desc { margin: 0; color: var(--text-2); line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.lb-desc.is-empty { color: var(--muted); font-style: italic; }
+.lb-flip-hint { display: inline-flex; align-items: center; gap: 0.35rem; margin: 1.25rem 0 0; color: var(--muted); font-size: 0.8rem; }
+.lb-flip-hint .icon { width: 0.95rem; height: 0.95rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-face { transition: opacity 0.2s ease; }
+  .lb-front, .lb-card.flipped .lb-front, .lb-back, .lb-card.flipped .lb-back { transform: none; }
+  .lb-back { opacity: 0; pointer-events: none; }
+  .lb-card.flipped .lb-back { opacity: 1; pointer-events: auto; }
+  .lb-card.flipped .lb-front { opacity: 0; }
+}
 .meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1rem; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.875rem; }
 .meta span { display: inline-flex; align-items: center; gap: 0.35rem; }
 .meta .icon { color: var(--gold); }
@@ -537,7 +583,12 @@ dialog h2 { font-size: 1.9rem; margin: 0; }
   .lightbox figure { grid-column: 1 / -1; grid-row: 2; }
   .lb-prev { grid-row: 3; justify-self: start; margin: 0 0 1rem 1rem; }
   .lb-next { grid-row: 3; justify-self: end; margin: 0 1rem 1rem 0; }
-  .lightbox img { max-height: 60vh; border-radius: 0; }
+  .lightbox img { max-width: 100vw; max-height: calc(100vh - 15.5rem); max-height: calc(100dvh - 15.5rem); }
+  .lb-card, .lb-face { border-radius: 0; }
+  .lb-front { box-shadow: none; }
+  .lb-back { min-width: 100vw; min-height: min(360px, 55vh); border-left: 0; border-right: 0; }
+  .lb-fact { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .lightbox figure { gap: 0.8rem; padding-bottom: 0.5rem; }
   .cat-item { grid-template-columns: auto 1fr auto; }
   .cat-item .admin-actions { grid-column: 1 / -1; }
   .flow { flex-direction: column; align-items: flex-start; }

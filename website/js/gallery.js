@@ -212,12 +212,52 @@
       { duration: reverse ? 380 : 560, easing: Motion.EASE, fill: reverse ? "forwards" : "none" });
   }
 
+  // ---- flip card: front shows the photo, back shows its details
+  const lbCard = document.getElementById("lb-card");
+  const lbBack = document.getElementById("lb-back");
+  const lbHint = document.querySelector("#lb-hint span");
+
+  function setFlipped(on, { instant = false } = {}) {
+    if (instant) lbCard.classList.add("no-anim");
+    lbCard.classList.toggle("flipped", on);
+    lbCard.setAttribute("aria-pressed", String(on));
+    lbCard.setAttribute("aria-label", on ? "Show the photo" : "Show photo details");
+    lbBack.setAttribute("aria-hidden", String(!on));
+    lbHint.textContent = on ? "Click the card to see the photo again" : "Click the photo for details";
+    if (instant) { void lbCard.offsetWidth; lbCard.classList.remove("no-anim"); }
+  }
+  const toggleFlip = () => setFlipped(!lbCard.classList.contains("flipped"));
+
+  lbCard.addEventListener("click", e => {
+    if (e.target.closest("a")) return;          // let links inside the description work
+    toggleFlip();
+  });
+  lbCard.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleFlip(); }
+  });
+
+  function fact(icon, label, value) {
+    if (!value) return null;
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icon"); svg.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", `#i-${icon}`); svg.append(use);
+    return el("div", { class: "lb-fact" }, el("dt", {}, svg, label), el("dd", { text: value }));
+  }
+
   function fillCaption(p) {
     const date = new Date(p.uploaded_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
     document.getElementById("lb-title").textContent = p.title;
-    document.getElementById("lb-meta").replaceChildren(
-      ...[meta("pin", p.location), meta("tag", p.category), meta("calendar", date)].filter(Boolean));
-    document.getElementById("lb-desc").textContent = p.description || "";
+    document.getElementById("lb-back-title").textContent = p.title;
+    document.getElementById("lb-meta").replaceChildren(...[
+      fact("pin", "Location", p.location),
+      fact("tag", "Category", p.category),
+      fact("calendar", "Uploaded", date),
+      p.featured ? fact("star", "Status", "Featured work") : null,
+    ].filter(Boolean));
+    document.getElementById("lb-desc").textContent = p.description || "No description has been added for this photo yet.";
+    document.getElementById("lb-desc").classList.toggle("is-empty", !p.description);
+    lbBack.style.setProperty("--photo", `url(${JSON.stringify(p.url)})`);
     document.getElementById("lb-count").textContent = lbList.length > 1 ? `${current + 1} / ${lbList.length}` : "";
     lb.querySelectorAll(".lb-nav").forEach(b => { b.hidden = lbList.length < 2; });
   }
@@ -225,6 +265,7 @@
   async function open(i, list, from) {
     lbList = list; current = i; opener = from || null;
     const p = lbList[current];
+    setFlipped(false, { instant: true });
     lbImg.src = p.url; lbImg.alt = p.title;
     fillCaption(p);
     lb.hidden = false; document.body.classList.add("no-scroll");
@@ -236,6 +277,7 @@
   function step(d) {
     current = (current + d + lbList.length) % lbList.length;
     const p = lbList[current];
+    setFlipped(false, { instant: true });        // always show the next photo's front
     if (!motion) { lbImg.src = p.url; lbImg.alt = p.title; fillCaption(p); return; }
     const out = lbImg.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-d * 40}px)` }],
       { duration: 180, easing: "ease-in", fill: "forwards" });
@@ -255,6 +297,7 @@
     // the card for the photo now showing (may differ from the opener after next/prev)
     const set = cardSets.get(lbList);
     const target = set && set[current] && document.contains(set[current]) ? set[current] : null;
+    setFlipped(false, { instant: true });        // the shrink-back animation needs the photo side
     const done = () => {
       lb.hidden = true; document.body.classList.remove("no-scroll");
       lbImg.getAnimations().forEach(a => a.cancel());
@@ -277,10 +320,11 @@
   document.addEventListener("keydown", e => {
     if (lb.hidden) return;
     if (e.key === "Escape") close();
+    else if ((e.key === "i" || e.key === "I") && !e.ctrlKey && !e.metaKey) toggleFlip();
     else if (e.key === "ArrowLeft" && lbList.length > 1) step(-1);
     else if (e.key === "ArrowRight" && lbList.length > 1) step(1);
     else if (e.key === "Tab") {           // keep keyboard focus inside the dialog
-      const f = [...lb.querySelectorAll("button:not([hidden])")];
+      const f = [...lb.querySelectorAll("button:not([hidden]), .lb-card")];
       const first = f[0], last = f[f.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
