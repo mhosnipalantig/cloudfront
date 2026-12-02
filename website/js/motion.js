@@ -10,30 +10,61 @@ const Motion = (() => {
 
   const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";   // ease-out-expo
 
-  // ---- scroll reveal: elements with [data-reveal] get .in when they enter the viewport
-  const io = enabled() ? new IntersectionObserver(entries => {
-    for (const e of entries) {
-      if (!e.isIntersecting) continue;
-      const n = e.target;
-      n.classList.add("in");
-      io.unobserve(n);
-      // drop the stagger delay afterwards so later hover transitions aren't delayed
-      setTimeout(() => n.style.setProperty("--i", 0), 1600);
+  // ---- scroll reveal: elements with [data-reveal] get .in when they reach the viewport.
+  // Uses getBoundingClientRect instead of IntersectionObserver: the hidden "clip" and
+  // "tile" states use clip-path inset(100%), which IntersectionObserver treats as zero
+  // visible area, so those elements were never revealed and stayed invisible.
+  const pending = new Set();
+  let checkQueued = false;
+
+  function show(n) {
+    n.classList.add("in");
+    pending.delete(n);
+    // drop the stagger delay afterwards so later hover transitions aren't delayed
+    setTimeout(() => n.style.setProperty("--i", 0), 1600);
+  }
+
+  function check() {
+    checkQueued = false;
+    if (!pending.size) return;
+    const line = window.innerHeight * 0.92;
+    for (const n of pending) {
+      if (!n.isConnected) { pending.delete(n); continue; }
+      const r = n.getBoundingClientRect();
+      if (!r.width && !r.height) continue;            // not rendered yet (e.g. hidden section)
+      if (r.top < line) show(n);                       // on screen, or already scrolled past
     }
-  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }) : null;
+  }
+  function queueCheck() {
+    if (checkQueued) return;
+    checkQueued = true;
+    requestAnimationFrame(check);
+  }
+  if (enabled()) {
+    window.addEventListener("scroll", queueCheck, { passive: true });
+    window.addEventListener("resize", queueCheck);
+    window.addEventListener("load", queueCheck);
+    setInterval(() => { if (pending.size) queueCheck(); }, 400);  // catches layout changes (images, filters)
+  }
+
+  function track(n) {
+    if (n.classList.contains("in")) return;
+    pending.add(n);
+    queueCheck();
+  }
 
   function observe(scope = document) {
-    if (!io) return;
-    scope.querySelectorAll("[data-reveal]:not(.in)").forEach(n => io.observe(n));
+    if (!enabled()) return;
+    scope.querySelectorAll("[data-reveal]:not(.in)").forEach(track);
   }
 
   // Give nodes a reveal type and a stagger index (--i) used for transition-delay.
   function reveal(nodes, type = "up", { step = 1, max = 10 } = {}) {
-    if (!io) return;
+    if (!enabled()) return;
     [...nodes].forEach((n, i) => {
       n.dataset.reveal = type;
       n.style.setProperty("--i", Math.min(i * step, max));
-      io.observe(n);
+      track(n);
     });
   }
 
